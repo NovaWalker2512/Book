@@ -117,3 +117,49 @@ def test_compare_recipe_kbju_selects_lower_calorie_recipe(recipe, ingredient):
         "ingredients": [dict(ingredient,calories=100)],
     }
     assert "Лёгкая паста" in compare_recipe_kbju(recipe, other)
+
+
+def test_calculate_total_amount_by_unit_adds_only_matching_units():
+    ingredients = [
+        {"name": "Мука", "amount": 100, "unit": "г"},
+        {"name": "Молоко", "amount": 200, "unit": "мл"},
+        {"name": "Сахар", "amount": 50, "unit": "г"},
+    ]
+    result = calculate_total_amount_by_unit(ingredients)
+    assert result == {"г": 150.0, "мл": 200.0}
+
+
+def test_calculate_total_amount_by_unit_rejects_wrong_unit():
+    ingredients = [{"name": "Мука", "amount": 100, "unit": "кг"}]
+    with pytest.raises(ValueError):
+        calculate_total_amount_by_unit(ingredients)
+
+
+def test_format_kbju_rejects_missing_nutrient():
+    values = {"calories": 100, "protein": 5, "fat": 2}
+    with pytest.raises(ValueError):
+        format_kbju(values)
+
+
+def test_compare_recipe_kbju_rejects_invalid_recipe(recipe):
+    with pytest.raises(ValueError):
+        compare_recipe_kbju(recipe, {"name": "Без данных"})
+
+
+def test_scale_piece_ingredients_to_whole_numbers():
+    eggs = {"name": "Яйца", "amount": 2, "unit": "шт"}
+    result = scale_ingredients([eggs], 2, 3)
+    assert result[0]["amount"] == 3
+    assert isinstance(result[0]["amount"], int)
+
+
+def test_scale_piece_ingredients_rounds_half_up():
+    eggs = {"name": "Яйца", "amount": 1, "unit": "шт"}
+    result = scale_ingredients([eggs], 2, 3)
+    assert result[0]["amount"] == 2
+
+
+def test_scale_piece_ingredients_never_returns_zero():
+    eggs = {"name": "Яйца", "amount": 1, "unit": "шт"}
+    result = scale_ingredients([eggs], 10, 1)
+    assert result[0]["amount"] == 1
