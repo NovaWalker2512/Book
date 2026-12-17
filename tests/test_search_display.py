@@ -75,3 +75,73 @@ def test_format_ingredient_formats_line():
     ingredient = {"name": "Сыр", "amount": 100, "unit": "г"}
     assert format_ingredient(ingredient) == "- Сыр: 100 г"
 
+def test_format_ingredient_rejects_unknown_unit():
+    ingredient = {"name": "Сыр", "amount": 100, "unit": "кг"}
+    with pytest.raises(ValueError):
+        format_ingredient(ingredient)
+
+
+def test_format_recipe_includes_name_and_ingredients(recipes):
+    text = format_recipe(recipes[0])
+    assert "Паста" in text
+    assert "Макароны" in text
+
+
+def test_format_recipe_rejects_invalid_servings(recipes):
+    recipes[0]["servings"] = 0
+    with pytest.raises(ValueError):
+        format_recipe(recipes[0])
+
+
+def test_format_recipe_list_returns_names(recipes):
+    text = format_recipe_list(recipes)
+    assert "1. Паста" in text
+    assert "2. Овощной суп" in text
+
+
+def test_format_recipe_list_handles_empty_list():
+    assert "нет" in format_recipe_list([])
+
+
+def test_count_recipes_counts_named_items(recipes):
+    assert count_recipes(recipes) == 2
+
+
+def test_filter_by_servings_returns_range(recipes):
+    result = filter_by_servings(recipes, 3, 3)
+    assert len(result) == 1
+    assert result[0]["name"] == "Паста"
+
+
+def test_filter_by_servings_rejects_wrong_range(recipes):
+    with pytest.raises(ValueError):
+        filter_by_servings(recipes, 5, 2)
+
+
+def test_find_recipe_by_name_rejects_empty_query(recipes):
+    with pytest.raises(ValueError):
+        find_recipe_by_name(recipes, "")
+
+
+def test_sort_recipes_by_name_rejects_non_list():
+    with pytest.raises(ValueError):
+        sort_recipes_by_name("Паста")
+
+
+def test_count_recipes_rejects_non_list():
+    with pytest.raises(ValueError):
+        count_recipes("Паста")
+
+
+def test_format_ingredient_does_not_show_piece_weight():
+    ingredient = {
+        "name": "Яйцо", "amount": 2, "unit": "шт", "unit_weight_g": 50
+    }
+    assert format_ingredient(ingredient) == "- Яйцо: 2 шт"
+
+
+def test_format_recipe_includes_preparation_instructions(recipes):
+    recipes[0]["instructions"] = "1. Вскипятить воду.\\n2. Добавить макароны."
+    text = format_recipe(recipes[0])
+    assert "Этапы приготовления" in text
+    assert "Добавить макароны" in text
