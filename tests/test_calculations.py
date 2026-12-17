@@ -163,3 +163,49 @@ def test_scale_piece_ingredients_never_returns_zero():
     eggs = {"name": "Яйца", "amount": 1, "unit": "шт"}
     result = scale_ingredients([eggs], 10, 1)
     assert result[0]["amount"] == 1
+
+
+def test_calculate_total_amount_by_unit_includes_pieces():
+    ingredients = [
+        {"name": "Яйца", "amount": 2, "unit": "шт"},
+        {"name": "Мука", "amount": 100, "unit": "г"},
+    ]
+    result = calculate_total_amount_by_unit(ingredients)
+    assert result == {"г": 100.0, "мл": 0.0, "шт": 2.0}
+
+
+def test_piece_kbju_uses_weight_per_piece():
+    egg = {
+        "name": "Яйцо", "amount": 2, "unit": "шт", "unit_weight_g": 50,
+        "calories": 157, "protein": 13, "fat": 11, "carbs": 1.1,
+    }
+    result = calculate_ingredient_kbju(egg)
+    assert result == {
+        "calories": 314.0, "protein": 26.0, "fat": 22.0, "carbs": 2.2
+    }
+
+
+def test_piece_kbju_uses_values_per_piece():
+    egg = {
+        "name": "Яйцо", "amount": 2, "unit": "шт",
+        "calories": 157, "protein": 13, "fat": 11, "carbs": 1.1,
+    }
+    assert calculate_ingredient_kbju(egg)["calories"] == 314.0
+
+
+def test_recipe_can_disable_calorie_calculation():
+    result = calculate_recipe_kbju({
+        "servings": 2,
+        "ingredients": [{"name": "Соль", "amount": 1, "unit": "г",
+                         "calories": 0, "protein": 0, "fat": 0, "carbs": 0}],
+        "calories_mode": "none",
+    })
+    assert result == {"mode": "none", "calories_per_100g": None}
+
+
+def test_recipe_can_use_manual_calories_per_100g():
+    result = calculate_recipe_kbju({
+        "servings": 2, "ingredients": [],
+        "calories_mode": "per_100g", "calories_per_100g": 230,
+    })
+    assert result == {"mode": "per_100g", "calories_per_100g": 230.0}
