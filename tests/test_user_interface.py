@@ -46,3 +46,28 @@ def test_parse_positive_int_rejects_zero_and_text():
         parse_positive_int("три")
 
 
+def test_parse_nonnegative_float_accepts_comma():
+    assert parse_nonnegative_float("12,5") == 12.5
+
+
+def test_parse_nonnegative_float_rejects_negative_and_text():
+    with pytest.raises(ValueError):
+        parse_nonnegative_float("-1")
+    with pytest.raises(ValueError):
+        parse_nonnegative_float("abc")
+
+
+def test_create_ingredient_returns_dictionary():
+    ingredient = create_ingredient("Сыр", "100", "г", "300", "20", "25", "1")
+    assert ingredient["name"] == "Сыр"
+    assert ingredient["amount"] == 100
+    assert ingredient["calories"] == 300
+
+
+def test_create_ingredient_rejects_empty_name_and_wrong_unit():
+    with pytest.raises(ValueError):
+        create_ingredient("", "100", "г", "300", "20", "25", "1")
+    with pytest.raises(ValueError):
+        create_ingredient("Сыр", "100", "кг", "300", "20", "25", "1")
+
+
