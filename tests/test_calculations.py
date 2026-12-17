@@ -79,3 +79,41 @@ def test_calculate_total_kbju_adds_ingredients(ingredient):
 def test_calculate_total_kbju_rejects_empty_list():
     with pytest.raises(ValueError):
         calculate_total_kbju([])
+
+
+def test_calculate_per_serving_divides_values():
+    total = {"calories": 900, "protein": 30, "fat": 15, "carbs": 120}
+    result = calculate_per_serving(total, 3)
+    assert result["calories"] == 300
+    assert result["protein"] == 10
+
+
+def test_calculate_per_serving_rejects_zero():
+    total = {"calories": 900, "protein": 30, "fat": 15, "carbs": 120}
+    with pytest.raises(ValueError):
+        calculate_per_serving(total, 0)
+
+
+def test_calculate_recipe_kbju_returns_two_results(recipe):
+    result = calculate_recipe_kbju(recipe)
+    assert result["total"]["calories"] == 1050
+    assert result["per_serving"]["calories"] == 350
+
+
+def test_calculate_recipe_kbju_rejects_incomplete_recipe():
+    with pytest.raises(ValueError):
+        calculate_recipe_kbju({"name": "Паста"})
+
+
+def test_format_kbju_returns_text():
+    values = {"calories": 100, "protein": 5, "fat": 2, "carbs": 10}
+    assert "Калории: 100.0 ккал" in format_kbju(values)
+
+
+def test_compare_recipe_kbju_selects_lower_calorie_recipe(recipe, ingredient):
+    other = {
+        "name": "Лёгкая паста",
+        "servings": 3,
+        "ingredients": [dict(ingredient,calories=100)],
+    }
+    assert "Лёгкая паста" in compare_recipe_kbju(recipe, other)
