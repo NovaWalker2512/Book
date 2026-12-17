@@ -47,3 +47,35 @@ def test_scale_ingredients_doubles_amount(ingredient):
     result = scale_ingredients([ingredient], 2, 4)
     assert result[0]["amount"] == 600
     assert ingredient["amount"] == 300
+
+
+def test_scale_ingredients_rejects_zero_servings(ingredient):
+    with pytest.raises(ValueError):
+        scale_ingredients([ingredient], 2, 0)
+
+
+def test_calculate_ingredient_kbju(ingredient):
+    result = calculate_ingredient_kbju(ingredient)
+    assert result["calories"] == 1050
+    assert result["protein"] == 36
+    assert result["fat"] == 4.5
+    assert result["carbs"] == 210
+
+
+def test_calculate_ingredient_kbju_rejects_missing_field(ingredient):
+    del ingredient["protein"]
+    with pytest.raises(ValueError):
+        calculate_ingredient_kbju(ingredient)
+
+
+def test_calculate_total_kbju_adds_ingredients(ingredient):
+    second = dict(ingredient)
+    second["name"] = "Сыр"
+    result = calculate_total_kbju([ingredient, second])
+    assert result["calories"] == 2100
+    assert result["protein"] == 72
+
+
+def test_calculate_total_kbju_rejects_empty_list():
+    with pytest.raises(ValueError):
+        calculate_total_kbju([])
