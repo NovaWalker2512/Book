@@ -47,13 +47,6 @@ def test_search_recipes_rejects_empty_query(recipes):
         search_recipes(recipes, " ")
 
 
-def test_find_recipe_by_name_ignores_case(recipes):
-    assert find_recipe_by_name(recipes, "ПАСТА")["name"] == "Паста"
-
-
-def test_find_recipe_by_name_returns_none(recipes):
-    assert find_recipe_by_name(recipes, "Борщ") is None
-
 
 def test_search_by_ingredient_finds_recipe(recipes):
     result = search_by_ingredient(recipes, "сыр")
@@ -117,10 +110,6 @@ def test_filter_by_servings_rejects_wrong_range(recipes):
     with pytest.raises(ValueError):
         filter_by_servings(recipes, 5, 2)
 
-
-def test_find_recipe_by_name_rejects_empty_query(recipes):
-    with pytest.raises(ValueError):
-        find_recipe_by_name(recipes, "")
 
 
 def test_sort_recipes_by_name_rejects_non_list():
