@@ -8,9 +8,19 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from calculations import calculate_recipe_kbju, scale_ingredients
-from data_manager import add_recipe, delete_recipe, edit_recipe, load_recipes, save_recipes
-from search_display import search_by_ingredient, search_recipes, sort_recipes_by_name
+from calculations import (
+    calculate_recipe_kbju, calculate_total_amount_by_unit, format_kbju,
+    scale_ingredients,
+)
+from data_manager import (
+    add_recipe, delete_recipe, edit_recipe, get_recipe_names, load_recipes,
+    save_recipes, validate_ingredient, validate_recipe,
+)
+from search_display import (
+    count_recipes, filter_by_servings, format_number, format_recipe,
+    format_recipe_list, search_by_ingredient, search_recipes,
+    sort_recipes_by_name,
+)
 
 
 NUTRIENT_FIELDS = ("calories", "protein", "fat", "carbs")
@@ -25,15 +35,17 @@ NUTRIENT_LABELS = {
 def parse_positive_int(value, field_name="Количество"):
     """Преобразовать текст из поля ввода в положительное целое число.
 
-        Аргументы:
-            value: Текст из поля ввода.
-            field_name: Название поля, которое будет указано в сообщении об ошибке.
+    Args:
+        value: Текст из поля ввода.
+        field_name: Название поля, которое будет указано в сообщении об
+        ошибке.
 
-        Возвращает:
-            Положительное целое число.
+    Returns:
+        Положительное целое число.
 
-        Исключения:
-            ValueError: Если значение не является целым числом или не больше нуля.
+    Raises:
+        ValueError: Если значение не является целым числом или не больше
+        нуля.
     """
     try:
         number = int(str(value).strip())
@@ -47,15 +59,17 @@ def parse_positive_int(value, field_name="Количество"):
 def parse_nonnegative_float(value, field_name="Значение"):
     """Преобразовать текст из поля ввода в неотрицательное число.
 
-        Аргументы:
-            value: Текст из поля ввода.
-            field_name: Название поля, которое будет указано в сообщении об ошибке.
+    Args:
+        value: Текст из поля ввода.
+        field_name: Название поля, которое будет указано в сообщении об
+        ошибке.
 
-        Возвращает:
-            Неотрицательное число типа float.
+    Returns:
+        Неотрицательное число типа float.
 
-        Исключения:
-            ValueError: Если значение не является числом, бесконечно, не является конечным числом или меньше нуля.
+    Raises:
+        ValueError: Если значение не является числом, бесконечно, не
+        является конечным числом или меньше нуля.
     """
     try:
         number = float(str(value).strip().replace(",", "."))
@@ -71,20 +85,21 @@ def parse_nonnegative_float(value, field_name="Значение"):
 def create_ingredient(name, amount, unit, calories=0, protein=0, fat=0, carbs=0):
     """Создать словарь ингредиента из значений, введённых пользователем.
 
-        Аргументы:
-            name: Название продукта.
-            amount: Количество продукта в рецепте.
-            unit: Единица измерения — г или мл.
-            calories: Калорийность продукта на 100 г/мл или на одну штуку.
-            protein: Количество белков на 100 г/мл или на одну штуку.
-            fat: Количество жиров на 100 г/мл или на одну штуку.
-            carbs: Количество углеводов на 100 г/мл или на одну штуку.
+    Args:
+        name: Название продукта.
+        amount: Количество продукта в рецепте.
+        unit: Единица измерения — г, мл или шт.
+        calories: Калорийность продукта на 100 г/мл или на одну штуку.
+        protein: Количество белков на 100 г/мл или на одну штуку.
+        fat: Количество жиров на 100 г/мл или на одну штуку.
+        carbs: Количество углеводов на 100 г/мл или на одну штуку.
 
-        Возвращает:
-            Словарь с проверенными данными ингредиента.
+    Returns:
+        Словарь с проверенными данными ингредиента.
 
-        Исключения:
-            ValueError: Если название, единица измерения, количество или показатели КБЖУ указаны неверно.
+    Raises:
+        ValueError: Если название, единица измерения, количество или
+        показатели КБЖУ указаны неверно.
     """
     cleaned_name = str(name).strip()
     if not cleaned_name:
@@ -102,13 +117,7 @@ def create_ingredient(name, amount, unit, calories=0, protein=0, fat=0, carbs=0)
         "fat": parse_nonnegative_float(fat, "Жиры"),
         "carbs": parse_nonnegative_float(carbs, "Углеводы"),
     }
-    if ingredient["amount"] <= 0:
-        raise ValueError("Количество продукта должно быть больше нуля.")
-    if cleaned_unit == "шт" and not ingredient["amount"].is_integer():
-        raise ValueError("Количество штучного продукта должно быть целым числом.")
-    if cleaned_unit == "шт":
-        ingredient["amount"] = int(ingredient["amount"])
-    return ingredient
+    return validate_ingredient(ingredient)
 
 
 def create_recipe(
@@ -117,49 +126,49 @@ def create_recipe(
 ):
     """Создать словарь рецепта и проверить основные поля.
 
-        Аргументы:
-            name: Название блюда.
-            servings: Количество порций.
-            ingredients: Список ингредиентов.
-            instructions: Текст этапов приготовления.
+    Args:
+        name: Название блюда.
+        servings: Количество порций.
+        ingredients: Список ингредиентов.
+        instructions: Текст этапов приготовления.
+        calories_mode: Режим расчёта калорийности.
+        calories_per_100g: Калорийность готового блюда на 100 г.
 
-        Возвращает:
-            Словарь с названием блюда, количеством порций и копией списка ингредиентов.
+    Returns:
+        Словарь с названием блюда, количеством порций и копией списка
+        ингредиентов.
 
-        Исключения:
-            ValueError: Если название пустое, количество порций неверно или список ингредиентов пуст.
+    Raises:
+        ValueError: Если название пустое, количество порций неверно или
+        список ингредиентов пуст.
     """
-    cleaned_name = str(name).strip()
-    if not cleaned_name:
-        raise ValueError("Введите название рецепта.")
-    serving_count = parse_positive_int(servings, "Количество порций")
-    if not isinstance(ingredients, list) or len(ingredients) == 0:
-        raise ValueError("Добавьте хотя бы один ингредиент.")
-    return {
-        "name": cleaned_name,
-        "servings": serving_count,
-        "ingredients": [ingredient.copy() for ingredient in ingredients],
+    return validate_recipe({
+        "name": str(name).strip(),
+        "servings": parse_positive_int(servings, "Количество порций"),
+        "ingredients": ingredients,
         "instructions": str(instructions).strip(),
         "calories_mode": calories_mode,
         "calories_per_100g": calories_per_100g,
-    }
+    })
 
 
 def filter_recipe_list(recipes, query, mode="По названию"):
     """Найти рецепты по названию или названию ингредиента.
 
-        Если поисковая строка пустая, функция возвращает все рецепты, отсортированные по названию.
+        Если поисковая строка пустая, функция возвращает все рецепты,
+        отсортированные по названию.
 
-        Аргументы:
-            recipes: Список сохранённых рецептов.
-            query: Поисковая строка.
-            mode: Режим поиска — по названию или по ингредиенту.
+    Args:
+        recipes: Список сохранённых рецептов.
+        query: Поисковая строка.
+        mode: Режим поиска — по названию или по ингредиенту.
 
-        Возвращает:
-            Список найденных рецептов.
+    Returns:
+        Список найденных рецептов.
 
-        Исключения:
-            ValueError: Если список рецептов имеет неверный формат или поисковый запрос некорректен.
+    Raises:
+        ValueError: Если список рецептов имеет неверный формат или
+        поисковый запрос некорректен.
     """
     if not str(query).strip():
         return sort_recipes_by_name(recipes)
@@ -168,82 +177,60 @@ def filter_recipe_list(recipes, query, mode="По названию"):
     return search_recipes(recipes, query)
 
 
-def format_number(value):
-    """Подготовить число для отображения без лишних нулей после запятой.
-
-        Аргументы:
-            value: Число для отображения.
-
-        Возвращает:
-            Строка с числом; десятичная часть отделяется запятой.
-    """
-    number = float(value)
-    if number.is_integer():
-        return str(int(number))
-    return str(round(number, 2)).replace(".", ",")
-
-
 def format_recipe_details(recipe, ingredients=None, servings=None):
     """Сформировать подробное описание рецепта для окна приложения.
 
-        Аргументы:
-            recipe: Словарь с данными рецепта.
-            ingredients: Список ингредиентов для отображения. Если значение не задано, используются исходные ингредиенты рецепта.
-            servings: Количество порций для заголовка и расчёта КБЖУ. Если значение не задано, используется исходное количество порций.
+    Args:
+        recipe: Словарь с данными рецепта.
+        ingredients: Список ингредиентов для отображения. Если значение
+        не задано, используются исходные ингредиенты рецепта.
+        servings: Количество порций для заголовка и расчёта КБЖУ. Если
+        значение не задано, используется исходное количество порций.
 
-        Возвращает:
-            Многострочный текст с ингредиентами и КБЖУ всего блюда и одной порции.
+    Returns:
+        Многострочный текст с ингредиентами и КБЖУ всего блюда и одной
+        порции.
     """
-    shown_ingredients = recipe["ingredients"] if ingredients is None else ingredients
-    shown_servings = recipe["servings"] if servings is None else servings
-    lines = [recipe["name"], "", "Количество порций: " + str(shown_servings), "", "Ингредиенты:"]
-    for ingredient in shown_ingredients:
-        line = "• " + ingredient["name"] + " — "
-        line += format_number(ingredient["amount"]) + " " + ingredient["unit"]
-        lines.append(line)
-
-    instructions = recipe.get("instructions", "").strip()
-    if instructions:
-        lines.extend(["", "Этапы приготовления:", instructions])
-
-    calories_mode = recipe.get("calories_mode", "ingredients")
-    if calories_mode == "none":
+    shown = recipe.copy()
+    if ingredients is not None:
+        shown["ingredients"] = ingredients
+    if servings is not None:
+        shown["servings"] = servings
+    lines = [format_recipe(shown)]
+    totals = calculate_total_amount_by_unit(shown["ingredients"])
+    amounts = [
+        format_number(amount) + " " + unit
+        for unit, amount in totals.items() if amount > 0
+    ]
+    lines.extend(["", "Всего ингредиентов: " + ", ".join(amounts)])
+    nutrition = calculate_recipe_kbju(shown)
+    if nutrition["mode"] == "none":
         lines.extend(["", "Расчёт калорийности отключён для этого рецепта."])
-    elif calories_mode == "per_100g":
+    elif nutrition["mode"] == "per_100g":
         lines.extend([
             "",
             "Калорийность готового блюда: "
-            + format_number(recipe.get("calories_per_100g", 0))
+            + format_number(nutrition["calories_per_100g"])
             + " ккал на 100 г",
         ])
     else:
-        nutrition = calculate_recipe_kbju(
-            {"servings": shown_servings, "ingredients": shown_ingredients}
-        )
-        total = nutrition["total"]
-        portion = nutrition["per_serving"]
-        lines.extend(["", "КБЖУ всего блюда:"])
-        for field in NUTRIENT_FIELDS:
-            lines.append(
-                NUTRIENT_LABELS[field] + ": " + format_number(total[field])
-            )
-        lines.extend(["", "КБЖУ на одну порцию:"])
-        for field in NUTRIENT_FIELDS:
-            lines.append(
-                NUTRIENT_LABELS[field] + ": " + format_number(portion[field])
-            )
+        lines.extend([
+            "", "КБЖУ всего блюда:", format_kbju(nutrition["total"]),
+            "", "КБЖУ на одну порцию:",
+            format_kbju(nutrition["per_serving"]),
+        ])
     return "\n".join(lines)
 
 
 def set_text(widget, value):
     """Заменить содержимое текстового поля Tkinter.
 
-        Аргументы:
-            widget: Текстовое поле tkinter.Text.
-            value: Новый текст для отображения.
+    Args:
+        widget: Текстовое поле tkinter.Text.
+        value: Новый текст для отображения.
 
-        Возвращает:
-            None. Функция изменяет содержимое переданного виджета.
+    Returns:
+        None. Функция изменяет содержимое переданного виджета.
     """
     widget.configure(state="normal")
     widget.delete("1.0", tk.END)
@@ -254,12 +241,14 @@ def set_text(widget, value):
 def save_data(app, show_message=True):
     """Сохранить текущий список рецептов в выбранный файл JSON.
 
-        Аргументы:
-            app: Словарь с данными главного окна и состоянием приложения.
-            show_message: Нужно ли показывать сообщение об успешном сохранении.
+    Args:
+        app: Словарь с данными главного окна и состоянием приложения.
+        show_message: Нужно ли показывать сообщение об успешном
+        сохранении.
 
-        Возвращает:
-            True, если сохранение прошло успешно; иначе False. При ошибке функция показывает сообщение пользователю.
+    Returns:
+        True, если сохранение прошло успешно; иначе False. При ошибке
+        функция показывает сообщение пользователю.
     """
     try:
         save_recipes(app["recipes"], app["file_path"])
@@ -275,11 +264,12 @@ def save_data(app, show_message=True):
 def clear_details(app):
     """Очистить правую панель, если рецепт не выбран.
 
-        Аргументы:
-            app: Словарь с данными главного окна и виджетами приложения.
+    Args:
+        app: Словарь с данными главного окна и виджетами приложения.
 
-        Возвращает:
-            None. Функция сбрасывает выбранный рецепт и очищает поле с подробной информацией.
+    Returns:
+        None. Функция сбрасывает выбранный рецепт и очищает поле с
+        подробной информацией.
     """
     app["selected_recipe"] = None
     app["servings_var"].set("")
@@ -289,12 +279,13 @@ def clear_details(app):
 def show_selected_recipe(app, event=None):
     """Показать подробную информацию о выбранном рецепте.
 
-        Аргументы:
-            app: Словарь с данными главного окна и виджетами приложения.
-            event: Событие выбора элемента списка, которое передаёт Tkinter. Параметр может отсутствовать.
+    Args:
+        app: Словарь с данными главного окна и виджетами приложения.
+        event: Событие выбора элемента списка, которое передаёт Tkinter.
+        Параметр может отсутствовать.
 
-        Возвращает:
-            None. Информация о рецепте выводится в правой панели приложения.
+    Returns:
+        None. Информация о рецепте выводится в правой панели приложения.
     """
     selection = app["recipe_list"].curselection()
     if not selection:
@@ -313,23 +304,31 @@ def show_selected_recipe(app, event=None):
 def refresh_recipe_list(app, select_name=None):
     """Обновить список рецептов с учётом поискового запроса и режима поиска.
 
-        Аргументы:
-            app: Словарь с данными главного окна и виджетами приложения.
-            select_name: Название рецепта, который нужно выбрать после обновления списка. По умолчанию не задано.
+    Args:
+        app: Словарь с данными главного окна и виджетами приложения.
+        select_name: Название рецепта, который нужно выбрать после
+        обновления списка. По умолчанию не задано.
 
-        Возвращает:
-            None. Функция обновляет список на экране и показывает выбранный рецепт.
+    Returns:
+        None. Функция обновляет список на экране и показывает выбранный
+        рецепт.
     """
     query = app["search_var"].get().strip()
     mode = app["search_mode_var"].get()
     try:
         found = filter_recipe_list(app["recipes"], query, mode)
-    except ValueError:
-        found = []
+        if app.get("servings_range") is not None:
+            found = filter_by_servings(found, *app["servings_range"])
+    except ValueError as error:
+        messagebox.showerror("Ошибка поиска", str(error), parent=app["root"])
+        return
     app["filtered_recipes"] = found
     app["recipe_list"].delete(0, tk.END)
-    for recipe in found:
-        app["recipe_list"].insert(tk.END, recipe["name"])
+    for name in get_recipe_names(found):
+        app["recipe_list"].insert(tk.END, name)
+    app["count_label"].configure(
+        text=f"Найдено: {count_recipes(found)} / {count_recipes(app['recipes'])}"
+    )
 
     if not found:
         clear_details(app)
@@ -346,14 +345,67 @@ def refresh_recipe_list(app, select_name=None):
     show_selected_recipe(app)
 
 
+def apply_servings_filter(app):
+    """Применить или снять фильтр по количеству порций.
+
+    Args:
+        app: Состояние приложения и виджеты.
+    """
+    try:
+        minimum = app["min_servings_var"].get().strip()
+        maximum = app["max_servings_var"].get().strip()
+        if not minimum and not maximum:
+            app["servings_range"] = None
+        else:
+            low = parse_positive_int(minimum, "Минимум порций")
+            high = parse_positive_int(maximum, "Максимум порций")
+            filter_by_servings([], low, high)
+            app["servings_range"] = (low, high)
+        refresh_recipe_list(app)
+    except ValueError as error:
+        messagebox.showerror("Ошибка фильтра", str(error), parent=app["root"])
+
+
+def export_recipe_list(app):
+    """Сохранить отображаемый список названий в текстовый файл.
+
+    Args:
+        app: Состояние приложения и виджеты.
+    """
+    path = filedialog.asksaveasfilename(
+        parent=app["root"],
+        title="Экспорт списка рецептов",
+        defaultextension=".txt",
+        filetypes=(("Текстовые файлы", "*.txt"),),
+    )
+    if not path:
+        return
+    try:
+        destination = Path(path)
+        if destination.suffix.lower() != ".txt":
+            raise ValueError("Выберите файл с расширением .txt.")
+        if destination.resolve() in (
+            app["file_path"].resolve(), app["settings_path"].resolve()
+        ):
+            raise ValueError("Нельзя перезаписывать файл книги или настроек.")
+        destination.write_text(
+            format_recipe_list(app["filtered_recipes"]), encoding="utf-8"
+        )
+        messagebox.showinfo("Экспорт", "Список сохранён.", parent=app["root"])
+    except (OSError, ValueError) as error:
+        messagebox.showerror("Ошибка экспорта", str(error), parent=app["root"])
+
+
 def add_form_ingredient(form):
     """Проверить поля формы и добавить ингредиент в таблицу окна рецепта.
 
-        Аргументы:
-            form: Словарь с полями окна добавления или редактирования рецепта.
+    Args:
+        form: Словарь с полями окна добавления или редактирования
+        рецепта.
 
-        Возвращает:
-            None. При неверных данных функция показывает сообщение об ошибке.
+    Returns:
+        None. При неверных данных функция показывает сообщение об
+        ошибке.
     """
     try:
         values = form["ingredient_vars"]
@@ -393,11 +445,13 @@ def add_form_ingredient(form):
 def remove_form_ingredient(form):
     """Удалить выделенный ингредиент из формы рецепта.
 
-        Аргументы:
-            form: Словарь с полями окна добавления или редактирования рецепта.
+    Args:
+        form: Словарь с полями окна добавления или редактирования
+        рецепта.
 
-        Возвращает:
-            None. Если ингредиент не выбран, функция показывает предупреждение.
+    Returns:
+        None. Если ингредиент не выбран, функция показывает
+        предупреждение.
     """
     selected = form["ingredient_tree"].selection()
     if not selected:
@@ -415,11 +469,13 @@ def remove_form_ingredient(form):
 def save_recipe_form(form):
     """Проверить и сохранить рецепт из отдельного окна.
 
-        Аргументы:
-            form: Словарь с полями окна рецепта и ссылкой на главное окно приложения.
+    Args:
+        form: Словарь с полями окна рецепта и ссылкой на главное окно
+        приложения.
 
-        Возвращает:
-            None. Функция добавляет новый рецепт или сохраняет изменения существующего, а затем обновляет список.
+    Returns:
+        None. Функция добавляет новый рецепт или сохраняет изменения
+        существующего, а затем обновляет список.
     """
     try:
         recipe = create_recipe(
@@ -443,6 +499,9 @@ def save_recipe_form(form):
             return
         form["window"].destroy()
         app["search_var"].set("")
+        app["min_servings_var"].set("")
+        app["max_servings_var"].set("")
+        app["servings_range"] = None
         refresh_recipe_list(app, recipe["name"])
         messagebox.showinfo("Готово", "Рецепт сохранён.")
     except (ValueError, TypeError) as error:
@@ -452,12 +511,13 @@ def save_recipe_form(form):
 def open_recipe_form(app, recipe=None):
     """Открыть окно создания нового рецепта или редактирования существующего.
 
-        Аргументы:
-            app: Словарь с данными главного окна.
-            recipe: Существующий рецепт для редактирования. Если значение равно None, открывается пустая форма.
+    Args:
+        app: Словарь с данными главного окна.
+        recipe: Существующий рецепт для редактирования. Если значение
+        равно None, открывается пустая форма.
 
-        Возвращает:
-            None. Функция создаёт отдельное окно с полями рецепта.
+    Returns:
+        None. Функция создаёт отдельное окно с полями рецепта.
     """
     editing = recipe is not None
     window = tk.Toplevel(app["root"])
@@ -493,7 +553,7 @@ def open_recipe_form(app, recipe=None):
         if editing else mode_labels["ingredients"]
     )
     mode_buttons = []
-    for mode_key, mode_label in mode_labels.items():
+    for mode_label in mode_labels.values():
         mode_button = ttk.Radiobutton(
             mode_frame,
             text=mode_label,
@@ -544,18 +604,21 @@ def open_recipe_form(app, recipe=None):
         field.grid(row=1, column=column, sticky="ew", padx=2, pady=4)
         ingredient_vars[key] = variable
         ingredient_entries[key] = field
-        if key == "unit":
-            def update_piece_labels(event=None):
-                piece_unit = variable.get() == "шт"
-                suffix = " /шт" if piece_unit else ""
-                for nutrient_key in ("calories", "protein", "fat", "carbs"):
-                    ingredient_labels[nutrient_key].configure(
-                        text=("Ккал" if nutrient_key == "calories" else
-                              "Белки" if nutrient_key == "protein" else
-                              "Жиры" if nutrient_key == "fat" else "Углеводы")
-                        + ("/шт" if piece_unit else "/100 г")
-                    )
-            field.bind("<<ComboboxSelected>>", update_piece_labels)
+    def update_piece_labels(event=None):
+        """Обновить подписи КБЖУ в соответствии с единицей измерения.
+
+        Args:
+            event: Необязательное событие Tkinter.
+        """
+        unit = ingredient_vars["unit"].get()
+        suffix = "/шт" if unit == "шт" else "/100 " + unit
+        for key in NUTRIENT_FIELDS:
+            ingredient_labels[key].configure(
+                text=NUTRIENT_LABELS[key] + suffix
+            )
+
+    ingredient_entries["unit"].bind("<<ComboboxSelected>>", update_piece_labels)
+    update_piece_labels()
 
     ingredient_table = ttk.Treeview(
         body,
@@ -607,7 +670,8 @@ def open_recipe_form(app, recipe=None):
         "old_name": recipe["name"] if editing else None,
     }
 
-    def update_calorie_mode(event=None):
+    def update_calorie_mode():
+        """Переключить поля ввода в соответствии с режимом КБЖУ."""
         selected_mode = form["calories_mode_labels"][form["calories_mode_var"].get()]
         if selected_mode == "per_100g":
             form["per_100g_frame"].pack(side="left")
@@ -670,11 +734,11 @@ def open_recipe_form(app, recipe=None):
 def add_new_recipe(app):
     """Открыть пустую форму для создания нового рецепта.
 
-        Аргументы:
-            app: Словарь с данными главного окна приложения.
+    Args:
+        app: Словарь с данными главного окна приложения.
 
-        Возвращает:
-            None. Функция открывает окно добавления рецепта.
+    Returns:
+        None. Функция открывает окно добавления рецепта.
     """
     open_recipe_form(app)
 
@@ -682,11 +746,11 @@ def add_new_recipe(app):
 def edit_selected_recipe(app):
     """Открыть форму редактирования выбранного рецепта.
 
-        Аргументы:
-            app: Словарь с данными главного окна приложения.
+    Args:
+        app: Словарь с данными главного окна приложения.
 
-        Возвращает:
-            None. Если рецепт не выбран, функция показывает предупреждение.
+    Returns:
+        None. Если рецепт не выбран, функция показывает предупреждение.
     """
     recipe = app.get("selected_recipe")
     if recipe is None:
@@ -698,11 +762,12 @@ def edit_selected_recipe(app):
 def delete_selected_recipe(app):
     """Удалить выбранный рецепт после подтверждения пользователя.
 
-        Аргументы:
-            app: Словарь с данными главного окна приложения.
+    Args:
+        app: Словарь с данными главного окна приложения.
 
-        Возвращает:
-            None. После удаления функция сохраняет изменения и обновляет список рецептов.
+    Returns:
+        None. После удаления функция сохраняет изменения и обновляет
+        список рецептов.
     """
     recipe = app.get("selected_recipe")
     if recipe is None:
@@ -730,11 +795,12 @@ def delete_selected_recipe(app):
 def recalculate_selected_recipe(app):
     """Пересчитать количество ингредиентов для выбранного числа порций.
 
-        Аргументы:
-            app: Словарь с данными главного окна приложения.
+    Args:
+        app: Словарь с данными главного окна приложения.
 
-        Возвращает:
-            None. Результат пересчёта отображается в правой панели. Исходный сохранённый рецепт не изменяется.
+    Returns:
+        None. Результат пересчёта отображается в правой панели. Исходный
+        сохранённый рецепт не изменяется.
     """
     recipe = app.get("selected_recipe")
     if recipe is None:
@@ -757,7 +823,14 @@ SETTINGS_PATH = Path.home() / ".recipe_book_gui" / "settings.json"
 
 
 def load_app_settings(settings_path=SETTINGS_PATH):
-    """Загрузить настройки приложения; при отсутствии файла вернуть пустые настройки."""
+    """Загрузить настройки приложения.
+
+    Args:
+        settings_path: Путь к файлу настроек.
+
+    Returns:
+        Словарь настроек или пустой словарь при ошибке.
+    """
     path = Path(settings_path).expanduser()
     if not path.exists():
         return {}
@@ -770,7 +843,15 @@ def load_app_settings(settings_path=SETTINGS_PATH):
 
 
 def save_app_settings(settings, settings_path=SETTINGS_PATH):
-    """Сохранить настройки приложения в отдельный JSON-файл."""
+    """Сохранить настройки приложения в отдельный JSON-файл.
+
+    Args:
+        settings: Словарь настроек.
+        settings_path: Путь к файлу настроек.
+
+    Raises:
+        OSError: Если не удалось записать файл.
+    """
     path = Path(settings_path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(path.suffix + ".tmp")
@@ -780,7 +861,15 @@ def save_app_settings(settings, settings_path=SETTINGS_PATH):
 
 
 def ask_recipe_file(parent, initial_dir=None):
-    """Предложить открыть существующую книгу или создать новую."""
+    """Предложить открыть существующую книгу или создать новую.
+
+    Args:
+        parent: Родительское окно.
+        initial_dir: Начальная папка диалога.
+
+    Returns:
+        Путь к выбранной книге или None при отмене.
+    """
     selected_path = filedialog.askopenfilename(
         parent=parent,
         title="Открыть книгу рецептов",
@@ -796,20 +885,25 @@ def ask_recipe_file(parent, initial_dir=None):
             initialfile="recipes.json",
             filetypes=(("Файлы JSON", "*.json"),),
         )
-    return Path(selected_path) if selected_path else None
+    return Path(selected_path).expanduser().resolve() if selected_path else None
 
 
 def choose_recipe_file(app):
-    """Изменить файл книги рецептов через меню настроек."""
+    """Изменить файл книги рецептов через меню настроек.
+
+    Args:
+        app: Состояние приложения и виджеты.
+    """
     selected_path = ask_recipe_file(app["root"], app["file_path"].parent)
     if selected_path is None:
         return
 
-    # Сначала сохраняем текущую книгу, чтобы переключение не потеряло изменения.
     if not save_data(app, show_message=False):
         return
 
     try:
+        if selected_path == app["settings_path"].resolve():
+            raise ValueError("Нельзя использовать настройки как книгу.")
         recipes = load_recipes(selected_path)
         save_app_settings(
             {"recipe_file": str(selected_path)},
@@ -822,7 +916,7 @@ def choose_recipe_file(app):
         refresh_recipe_list(app)
         messagebox.showinfo(
             "Файл изменён",
-            "Теперь используется книга рецептов:\\n" + str(selected_path),
+            "Теперь используется книга рецептов:\n" + str(selected_path),
             parent=app["root"],
         )
     except (OSError, ValueError) as error:
@@ -834,11 +928,12 @@ def choose_recipe_file(app):
 def close_application(app):
     """Сохранить книгу рецептов и закрыть главное окно приложения.
 
-        Аргументы:
-            app: Словарь с данными главного окна приложения.
+    Args:
+        app: Словарь с данными главного окна приложения.
 
-        Возвращает:
-            None. Если сохранить данные не удалось, пользователю предлагается закрыть приложение без сохранения.
+    Returns:
+        None. Если сохранить данные не удалось, пользователю
+        предлагается закрыть приложение без сохранения.
     """
     if save_data(app, show_message=False):
         app["root"].destroy()
@@ -855,13 +950,15 @@ def close_application(app):
 def create_app(root, recipes=None, file_path="recipes.json"):
     """Создать главное окно приложения и разместить все элементы интерфейса.
 
-        Аргументы:
-            root: Главное окно tkinter.
-            recipes: Список ранее загруженных рецептов. Если значение не задано, создаётся пустой список.
-            file_path: Путь к файлу JSON, в котором хранятся рецепты.
+    Args:
+        root: Главное окно tkinter.
+        recipes: Список ранее загруженных рецептов. Если значение не
+        задано, создаётся пустой список.
+        file_path: Путь к файлу JSON, в котором хранятся рецепты.
 
-        Возвращает:
-            Словарь с состоянием приложения, списком рецептов и основными виджетами.
+    Returns:
+        Словарь с состоянием приложения, списком рецептов и основными
+        виджетами.
     """
     root.title("Книга рецептов")
     root.geometry("1050x700")
@@ -889,6 +986,9 @@ def create_app(root, recipes=None, file_path="recipes.json"):
         "search_var": tk.StringVar(),
         "search_mode_var": tk.StringVar(value="По названию"),
         "servings_var": tk.StringVar(),
+        "min_servings_var": tk.StringVar(),
+        "max_servings_var": tk.StringVar(),
+        "servings_range": None,
     }
 
     menu_bar = tk.Menu(root)
@@ -902,7 +1002,7 @@ def create_app(root, recipes=None, file_path="recipes.json"):
         label="О программе",
         command=lambda: messagebox.showinfo(
             "О программе",
-            "Книга рецептов\\nНастольное приложение для хранения рецептов и расчёта КБЖУ.",
+            "Книга рецептов\nНастольное приложение для хранения рецептов и расчёта КБЖУ.",
             parent=root,
         ),
     )
@@ -948,10 +1048,25 @@ def create_app(root, recipes=None, file_path="recipes.json"):
     search_mode.bind(
         "<<ComboboxSelected>>", lambda event: refresh_recipe_list(app)
     )
+    range_row = ttk.Frame(left)
+    range_row.pack(fill="x")
+    ttk.Label(range_row, text="Порций от").pack(side="left")
+    ttk.Entry(
+        range_row, width=4, textvariable=app["min_servings_var"]
+    ).pack(side="left")
+    ttk.Label(range_row, text="до").pack(side="left", padx=2)
+    ttk.Entry(
+        range_row, width=4, textvariable=app["max_servings_var"]
+    ).pack(side="left")
+    ttk.Button(
+        range_row, text="OK", command=lambda: apply_servings_filter(app)
+    ).pack(side="left", padx=2)
+    app["count_label"] = ttk.Label(left)
+    app["count_label"].pack(anchor="w", pady=4)
     app["recipe_list"] = tk.Listbox(
         left,
         width=31,
-        height=22,
+        height=14,
         font=("Arial", 10),
         activestyle="dotbox",
         selectbackground="#547aa5",
@@ -974,6 +1089,11 @@ def create_app(root, recipes=None, file_path="recipes.json"):
     ttk.Button(
         left_buttons, text="Удалить", style="Action.TButton",
         command=lambda: delete_selected_recipe(app),
+    ).pack(fill="x", pady=2)
+
+    ttk.Button(
+        left_buttons, text="Экспорт списка (.txt)",
+        command=lambda: export_recipe_list(app),
     ).pack(fill="x", pady=2)
 
     ttk.Label(right, text="Информация о блюде", font=("Arial", 14, "bold")).pack(anchor="w")
@@ -1020,40 +1140,51 @@ def create_app(root, recipes=None, file_path="recipes.json"):
     return app
 
 
-def run_app():
-    """Запустить приложение, автоматически используя ранее выбранный файл рецептов."""
+def run_app(recipe_path=None, settings_path=SETTINGS_PATH):
+    """Запустить графическое приложение.
+
+    Args:
+        recipe_path: Необязательный путь к книге рецептов.
+        settings_path: Путь к JSON-файлу настроек.
+    """
     root = tk.Tk()
     root.withdraw()
-
-    settings = load_app_settings()
+    settings_path = Path(settings_path).expanduser().resolve()
+    settings = load_app_settings(settings_path)
     saved_path = settings.get("recipe_file")
-    if saved_path:
-        file_path = Path(saved_path).expanduser()
+    if recipe_path is not None:
+        file_path = Path(recipe_path).expanduser().resolve()
+    elif isinstance(saved_path, str) and saved_path:
+        file_path = Path(saved_path).expanduser().resolve()
     else:
         file_path = ask_recipe_file(root)
         if file_path is None:
-            # Если пользователь отменил выбор, используем файл по умолчанию.
             file_path = Path.home() / "RecipeBook" / "recipes.json"
+
+    while True:
         try:
-            save_app_settings({"recipe_file": str(file_path)})
-        except OSError as error:
-            messagebox.showwarning(
-                "Настройки не сохранены",
-                "Файл выбран, но приложение не смогло запомнить его путь. "
-                "В следующий раз выбор может потребоваться повторить.\\n" + str(error),
+            if file_path == settings_path:
+                raise ValueError("Файл книги и файл настроек должны различаться.")
+            recipes = load_recipes(file_path)
+            break
+        except (OSError, ValueError) as error:
+            messagebox.showerror(
+                "Не удалось загрузить рецепты",
+                str(error) + "\nВыберите другой файл.",
                 parent=root,
             )
+            file_path = ask_recipe_file(root)
+            if file_path is None:
+                root.destroy()
+                return
 
     try:
-        recipes = load_recipes(file_path)
-    except (OSError, ValueError) as error:
-        messagebox.showerror(
-            "Не удалось загрузить рецепты",
-            str(error) + "\\nБудет открыта пустая книга рецептов.",
-            parent=root,
+        save_app_settings({"recipe_file": str(file_path)}, settings_path)
+    except OSError as error:
+        messagebox.showwarning(
+            "Настройки не сохранены", str(error), parent=root
         )
-        recipes = []
-
-    create_app(root, recipes, file_path)
+    app = create_app(root, recipes, file_path)
+    app["settings_path"] = settings_path
     root.deiconify()
     root.mainloop()
