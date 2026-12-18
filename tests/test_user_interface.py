@@ -184,3 +184,13 @@ def test_app_settings_remember_selected_recipe_file(tmp_path):
     save_app_settings({"recipe_file": str(selected_file)}, settings_path)
     loaded = load_app_settings(settings_path)
     assert loaded["recipe_file"] == str(selected_file)
+
+
+def test_recipe_details_show_total_amount_by_unit(sample_recipe):
+    result = format_recipe_details(sample_recipe)
+    assert "Всего ингредиентов: 300 г" in result
+
+
+def test_create_recipe_rejects_unknown_calorie_mode(sample_ingredient):
+    with pytest.raises(ValueError):
+        create_recipe("Блюдо", 2, [sample_ingredient], calories_mode="bad")
