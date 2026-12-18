@@ -69,33 +69,7 @@ def search_recipes(recipes, query):
     return result
 
 
-def find_recipe_by_name(recipes, recipe_name):
-    """Найти один рецепт по полному названию без учёта регистра букв.
 
-        Аргументы:
-            recipes: Список словарей с рецептами.
-            recipe_name: Полное название искомого рецепта.
-
-        Возвращает:
-            Словарь найденного рецепта или None, если рецепт не найден.
-
-        Исключения:
-            ValueError: Если название пустое или вместо списка рецептов передано другое значение.
-    """
-    if not isinstance(recipes, list):
-        raise ValueError(
-            "Список рецептов имеет неправильный формат."
-        )
-    wanted = _clean_search_text(recipe_name)
-
-    for recipe in recipes:
-        if not isinstance(recipe, dict):
-            continue
-        name = recipe.get("name", "")
-        if isinstance(name, str) and name.strip().lower() == wanted:
-            return recipe
-
-    return None
 
 
 def search_by_ingredient(recipes, ingredient_name):
