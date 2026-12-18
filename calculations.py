@@ -2,41 +2,29 @@
 """
 
 import copy
-import math
 from decimal import Decimal, ROUND_HALF_UP
+
+from data_manager import is_number
 
 
 NUTRIENT_NAMES = ("calories", "protein", "fat", "carbs")
 
 
-def _is_number(value):
-    """Проверить, является ли значение числом, но не логическим значением.
-
-        Аргументы:
-            value: Значение для проверки.
-
-        Возвращает:
-            True, если значение является целым или вещественным числом; иначе False.
-    """
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    return math.isfinite(value)
-
-
 def _check_positive_number(value, field_name):
     """Проверить, что значение является числом больше нуля.
 
-        Аргументы:
-            value: Проверяемое значение.
-            field_name: Название поля, которое будет использовано в сообщении об ошибке.
+    Args:
+        value: Проверяемое значение.
+        field_name: Название поля, которое будет использовано в
+        сообщении об ошибке.
 
-        Возвращает:
-            Проверенное значение, преобразованное в число типа float.
+    Returns:
+        Проверенное значение, преобразованное в число типа float.
 
-        Исключения:
-            ValueError: Если значение не является числом или не больше нуля.
+    Raises:
+        ValueError: Если значение не является числом или не больше нуля.
     """
-    if not _is_number(value):
+    if not is_number(value):
         raise ValueError(field_name + " должно быть числом.")
     if value <= 0:
         raise ValueError(
@@ -48,17 +36,18 @@ def _check_positive_number(value, field_name):
 def _check_nonnegative_number(value, field_name):
     """Проверить, что значение является числом не меньше нуля.
 
-        Аргументы:
-            value: Проверяемое значение.
-            field_name: Название поля, которое будет использовано в сообщении об ошибке.
+    Args:
+        value: Проверяемое значение.
+        field_name: Название поля, которое будет использовано в
+        сообщении об ошибке.
 
-        Возвращает:
-            Проверенное значение, преобразованное в число типа float.
+    Returns:
+        Проверенное значение, преобразованное в число типа float.
 
-        Исключения:
-            ValueError: Если значение не является числом или меньше нуля.
+    Raises:
+        ValueError: Если значение не является числом или меньше нуля.
     """
-    if not _is_number(value):
+    if not is_number(value):
         raise ValueError(field_name + " должно быть числом.")
     if value < 0:
         raise ValueError(
@@ -70,14 +59,15 @@ def _check_nonnegative_number(value, field_name):
 def round_kbju(values):
     """Округлить показатели КБЖУ до двух знаков после запятой.
 
-        Аргументы:
-            values: Словарь с калориями, белками, жирами и углеводами.
+    Args:
+        values: Словарь с калориями, белками, жирами и углеводами.
 
-        Возвращает:
-            Новый словарь с округлёнными показателями.
+    Returns:
+        Новый словарь с округлёнными показателями.
 
-        Исключения:
-            ValueError: Если обязательный показатель отсутствует или содержит неверное значение.
+    Raises:
+        ValueError: Если обязательный показатель отсутствует или
+        содержит неверное значение.
     """
     if not isinstance(values, dict):
         raise ValueError("Показатели КБЖУ должны быть словарём.")
@@ -94,16 +84,19 @@ def round_kbju(values):
 def scale_ingredients(ingredients, original_servings, new_servings):
     """Создать копию списка ингредиентов с количеством для нового числа порций.
 
-        Аргументы:
-            ingredients: Список словарей с ингредиентами.
-            original_servings: Исходное количество порций в сохранённом рецепте.
-            new_servings: Желаемое количество порций.
+    Args:
+        ingredients: Список словарей с ингредиентами.
+        original_servings: Исходное количество порций в сохранённом
+        рецепте.
+        new_servings: Желаемое количество порций.
 
-        Возвращает:
-            Новый список ингредиентов с пересчитанным количеством. Исходный список не изменяется.
+    Returns:
+        Новый список ингредиентов с пересчитанным количеством. Исходный
+        список не изменяется.
 
-        Исключения:
-            ValueError: Если количество порций или количество одного из ингредиентов неверно.
+    Raises:
+        ValueError: Если количество порций или количество одного из
+        ингредиентов неверно.
     """
     original = _check_positive_number(
         original_servings, "Исходное число порций"
@@ -142,7 +135,7 @@ def scale_ingredients(ingredients, original_servings, new_servings):
             # Если исходное количество было положительным, сохраняем минимум 1 штуку.
             scaled_amount = max(1, scaled_amount)
         else:
-            scaled_amount = round(scaled_amount, 2)
+            scaled_amount = round(scaled_amount, 2) or scaled_amount
 
         new_ingredient["amount"] = scaled_amount
         scaled.append(new_ingredient)
@@ -153,16 +146,18 @@ def scale_ingredients(ingredients, original_servings, new_servings):
 def calculate_ingredient_kbju(ingredient):
     """Рассчитать КБЖУ для указанного количества одного ингредиента.
 
-        Показатели КБЖУ в словаре ингредиента должны быть указаны на 100 г или 100 мл. Количество ингредиента должно быть задано в той же единице измерения.
+        Показатели КБЖУ указываются на 100 г/мл или на одну штуку.
 
-        Аргументы:
-            ingredient: Словарь с количеством продукта и четырьмя показателями КБЖУ.
+    Args:
+        ingredient: Словарь с количеством продукта и четырьмя
+        показателями КБЖУ.
 
-        Возвращает:
-            Словарь с показателями КБЖУ для указанного количества продукта.
+    Returns:
+        Словарь с показателями КБЖУ для указанного количества продукта.
 
-        Исключения:
-            ValueError: Если данные ингредиента неполные или содержат неверные значения.
+    Raises:
+        ValueError: Если данные ингредиента неполные или содержат
+        неверные значения.
     """
     if not isinstance(ingredient, dict):
         raise ValueError("Ингредиент должен быть словарём.")
@@ -190,14 +185,16 @@ def calculate_ingredient_kbju(ingredient):
 def calculate_total_kbju(ingredients):
     """Сложить показатели КБЖУ всех ингредиентов рецепта.
 
-        Аргументы:
-            ingredients: Список словарей с ингредиентами.
+    Args:
+        ingredients: Список словарей с ингредиентами.
 
-        Возвращает:
-            Словарь с общей калорийностью, количеством белков, жиров и углеводов всего блюда.
+    Returns:
+        Словарь с общей калорийностью, количеством белков, жиров и
+        углеводов всего блюда.
 
-        Исключения:
-            ValueError: Если список пуст или данные одного из ингредиентов неверны.
+    Raises:
+        ValueError: Если список пуст или данные одного из ингредиентов
+        неверны.
     """
     if not isinstance(ingredients, list) or len(ingredients) == 0:
         raise ValueError(
@@ -221,16 +218,18 @@ def calculate_total_kbju(ingredients):
 
 
 def calculate_total_amount_by_unit(ingredients):
-    """Сложить количества ингредиентов отдельно для граммов и миллилитров.
+    """Сложить количества отдельно по единицам измерения.
 
-        Аргументы:
-            ingredients: Список словарей с ингредиентами.
+    Args:
+        ingredients: Список словарей с ингредиентами.
 
-        Возвращает:
-            Словарь с суммарными количествами по ключам 'г' и 'мл'.
+    Returns:
+        Словарь с суммарными количествами по единицам 'г', 'мл' и, если
+        есть, 'шт'.
 
-        Исключения:
-            ValueError: Если количество или единица измерения одного из ингредиентов указаны неверно.
+    Raises:
+        ValueError: Если количество или единица измерения одного из
+        ингредиентов указаны неверно.
     """
     if not isinstance(ingredients, list):
         raise ValueError("Ингредиенты должны быть списком.")
@@ -256,15 +255,16 @@ def calculate_total_amount_by_unit(ingredients):
 def calculate_per_serving(total_values, servings):
     """Рассчитать показатели КБЖУ для одной порции блюда.
 
-        Аргументы:
-            total_values: Словарь с общими показателями КБЖУ всего блюда.
-            servings: Количество порций в рецепте.
+    Args:
+        total_values: Словарь с общими показателями КБЖУ всего блюда.
+        servings: Количество порций в рецепте.
 
-        Возвращает:
-            Словарь с показателями КБЖУ одной порции.
+    Returns:
+        Словарь с показателями КБЖУ одной порции.
 
-        Исключения:
-            ValueError: Если общие показатели или количество порций указаны неверно.
+    Raises:
+        ValueError: Если общие показатели или количество порций указаны
+        неверно.
     """
     serving_count = _check_positive_number(
         servings, "Количество порций"
@@ -281,14 +281,16 @@ def calculate_per_serving(total_values, servings):
 def calculate_recipe_kbju(recipe):
     """Рассчитать общие показатели КБЖУ блюда и показатели одной порции.
 
-        Аргументы:
-            recipe: Словарь с количеством порций и списком ингредиентов.
+    Args:
+        recipe: Словарь с количеством порций и списком ингредиентов.
 
-        Возвращает:
-            Словарь с двумя вложенными словарями: total — показатели всего блюда, per_serving — показатели одной порции.
+    Returns:
+        Словарь с двумя вложенными словарями: total — показатели всего
+        блюда, per_serving — показатели одной порции.
 
-        Исключения:
-            ValueError: Если в рецепте недостаточно данных для расчёта или они неверны.
+    Raises:
+        ValueError: Если в рецепте недостаточно данных для расчёта или
+        они неверны.
     """
     if not isinstance(recipe, dict):
         raise ValueError("Рецепт должен быть словарём.")
@@ -306,6 +308,9 @@ def calculate_recipe_kbju(recipe):
         )
         return {"mode": "per_100g", "calories_per_100g": round(value, 2)}
 
+    if mode != "ingredients":
+        raise ValueError("Неизвестный режим расчёта калорийности.")
+
     servings = _check_positive_number(
         recipe["servings"], "Количество порций"
     )
@@ -322,14 +327,15 @@ def calculate_recipe_kbju(recipe):
 def format_kbju(values):
     """Подготовить краткий текст с показателями КБЖУ.
 
-        Аргументы:
-            values: Словарь с калориями, белками, жирами и углеводами.
+    Args:
+        values: Словарь с калориями, белками, жирами и углеводами.
 
-        Возвращает:
-            Многострочный текст с показателями КБЖУ.
+    Returns:
+        Многострочный текст с показателями КБЖУ.
 
-        Исключения:
-            ValueError: Если показатели отсутствуют или содержат неверные значения.
+    Raises:
+        ValueError: Если показатели отсутствуют или содержат неверные
+        значения.
     """
     checked = round_kbju(values)
     lines = []
@@ -338,37 +344,3 @@ def format_kbju(values):
     lines.append("Жиры: " + str(checked["fat"]) + " г")
     lines.append("Углеводы: " + str(checked["carbs"]) + " г")
     return "\n".join(lines)
-
-
-def compare_recipe_kbju(first_recipe, second_recipe):
-    """Сравнить калорийность двух рецептов в расчёте на одну порцию.
-
-        Аргументы:
-            first_recipe: Словарь с первым рецептом.
-            second_recipe: Словарь со вторым рецептом.
-
-        Возвращает:
-            Текст с указанием, какой рецепт менее калорийный, либо сообщение о равной калорийности.
-
-        Исключения:
-            ValueError: Если для одного из рецептов невозможно выполнить расчёт.
-    """
-    first_values = calculate_recipe_kbju(first_recipe)["per_serving"]
-    second_values = calculate_recipe_kbju(second_recipe)["per_serving"]
-
-    first_name = first_recipe.get("name", "Первый рецепт")
-    second_name = second_recipe.get("name", "Второй рецепт")
-    first_calories = first_values["calories"]
-    second_calories = second_values["calories"]
-
-    if first_calories < second_calories:
-        return (
-            first_name + " менее калорийный на одну порцию."
-        )
-    if second_calories < first_calories:
-        return (
-            second_name + " менее калорийный на одну порцию."
-        )
-    return (
-        "У рецептов одинаковая калорийность на одну порцию."
-    )
