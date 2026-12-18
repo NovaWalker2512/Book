@@ -17,31 +17,37 @@ REQUIRED_INGREDIENT_FIELDS = [
 ]
 
 
-def _is_number(value):
+def is_number(value):
     """Проверить, является ли значение числом, но не логическим значением.
 
-        Аргументы:
-            value: Значение для проверки.
+    Args:
+        value: Значение для проверки.
 
-        Возвращает:
-            True, если значение является целым или вещественным числом; иначе False.
+    Returns:
+        True, если значение является целым или вещественным числом;
+        иначе False.
     """
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    return math.isfinite(value)
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def validate_ingredient(ingredient):
     """Проверить данные ингредиента и вернуть очищенную копию.
 
-        Аргументы:
-            ingredient: Словарь с названием, количеством, единицей измерения и показателями КБЖУ.
+    Args:
+        ingredient: Словарь с названием, количеством, единицей измерения
+        и показателями КБЖУ.
 
-        Возвращает:
-            Новый словарь с проверенными данными ингредиента.
+    Returns:
+        Новый словарь с проверенными данными ингредиента.
 
-        Исключения:
-            ValueError: Если обязательное поле отсутствует или содержит неверное значение.
+    Raises:
+        ValueError: Если обязательное поле отсутствует или содержит
+        неверное значение.
     """
     if not isinstance(ingredient, dict):
         raise ValueError("Ингредиент должен быть словарём.")
@@ -63,7 +69,7 @@ def validate_ingredient(ingredient):
         )
 
     amount = ingredient["amount"]
-    if not _is_number(amount) or amount <= 0:
+    if not is_number(amount) or amount <= 0:
         raise ValueError(
             "Количество ингредиента должно быть больше нуля."
         )
@@ -83,12 +89,12 @@ def validate_ingredient(ingredient):
     # на одну штуку и больше не сохраняем поле веса.
     legacy_piece_weight = ingredient.get("unit_weight_g") if unit == "шт" else None
     if legacy_piece_weight is not None:
-        if not _is_number(legacy_piece_weight) or legacy_piece_weight <= 0:
+        if not is_number(legacy_piece_weight) or legacy_piece_weight <= 0:
             raise ValueError("Старый вес одной штуки должен быть положительным числом.")
 
     for field in ("calories", "protein", "fat", "carbs"):
         value = ingredient[field]
-        if not _is_number(value) or value < 0:
+        if not is_number(value) or value < 0:
             raise ValueError(
                 "Показатель " + field + " не может быть отрицательным."
             )
@@ -102,14 +108,16 @@ def validate_ingredient(ingredient):
 def validate_recipe(recipe):
     """Проверить рецепт и привести его к общему формату проекта.
 
-        Аргументы:
-            recipe: Словарь с названием рецепта, количеством порций и списком ингредиентов.
+    Args:
+        recipe: Словарь с названием рецепта, количеством порций и
+        списком ингредиентов.
 
-        Возвращает:
-            Новый словарь с проверенными данными рецепта.
+    Returns:
+        Новый словарь с проверенными данными рецепта.
 
-        Исключения:
-            ValueError: Если данные рецепта неверны или обязательные поля отсутствуют.
+    Raises:
+        ValueError: Если данные рецепта неверны или обязательные поля
+        отсутствуют.
     """
     if not isinstance(recipe, dict):
         raise ValueError("Рецепт должен быть словарём.")
@@ -147,7 +155,7 @@ def validate_recipe(recipe):
 
     calories_per_100g = recipe.get("calories_per_100g")
     if calories_mode == "per_100g":
-        if not _is_number(calories_per_100g) or calories_per_100g < 0:
+        if not is_number(calories_per_100g) or calories_per_100g < 0:
             raise ValueError("Укажите калорийность готового блюда на 100 г.")
         calories_per_100g = float(calories_per_100g)
     else:
@@ -155,7 +163,9 @@ def validate_recipe(recipe):
 
     cleaned_ingredients = []
     for ingredient in ingredients:
-        ingredient_data = dict(ingredient)
+        if not isinstance(ingredient, dict):
+            raise ValueError("Ингредиент должен быть словарём.")
+        ingredient_data = ingredient.copy()
         if calories_mode != "ingredients":
             for nutrient in ("calories", "protein", "fat", "carbs"):
                 ingredient_data.setdefault(nutrient, 0)
@@ -179,15 +189,16 @@ def validate_recipe(recipe):
 def find_recipe_index(recipes, recipe_name):
     """Найти позицию рецепта по названию без учёта регистра букв.
 
-        Аргументы:
-            recipes: Список словарей с рецептами.
-            recipe_name: Название, которое нужно найти.
+    Args:
+        recipes: Список словарей с рецептами.
+        recipe_name: Название, которое нужно найти.
 
-        Возвращает:
-            Индекс найденного рецепта или None, если рецепт не найден.
+    Returns:
+        Индекс найденного рецепта или None, если рецепт не найден.
 
-        Исключения:
-            ValueError: Если список рецептов имеет неверный формат или название пустое.
+    Raises:
+        ValueError: Если список рецептов имеет неверный формат или
+        название пустое.
     """
     if not isinstance(recipes, list):
         raise ValueError(
@@ -210,15 +221,16 @@ def find_recipe_index(recipes, recipe_name):
 def add_recipe(recipes, recipe):
     """Проверить новый рецепт и добавить его в список.
 
-        Аргументы:
-            recipes: Существующий список рецептов.
-            recipe: Словарь с новым рецептом.
+    Args:
+        recipes: Существующий список рецептов.
+        recipe: Словарь с новым рецептом.
 
-        Возвращает:
-            Обновлённый список рецептов.
+    Returns:
+        Обновлённый список рецептов.
 
-        Исключения:
-            ValueError: Если данные рецепта неверны или рецепт с таким названием уже существует.
+    Raises:
+        ValueError: Если данные рецепта неверны или рецепт с таким
+        названием уже существует.
     """
     if not isinstance(recipes, list):
         raise ValueError("Рецепты должны храниться в списке.")
@@ -237,16 +249,17 @@ def add_recipe(recipes, recipe):
 def edit_recipe(recipes, recipe_name, new_recipe):
     """Заменить существующий рецепт новыми проверенными данными.
 
-        Аргументы:
-            recipes: Список сохранённых рецептов.
-            recipe_name: Текущее название рецепта.
-            new_recipe: Словарь с новыми данными рецепта.
+    Args:
+        recipes: Список сохранённых рецептов.
+        recipe_name: Текущее название рецепта.
+        new_recipe: Словарь с новыми данными рецепта.
 
-        Возвращает:
-            Обновлённый список рецептов.
+    Returns:
+        Обновлённый список рецептов.
 
-        Исключения:
-            ValueError: Если исходный рецепт не найден, новые данные неверны или название занято другим рецептом.
+    Raises:
+        ValueError: Если исходный рецепт не найден, новые данные неверны
+        или название занято другим рецептом.
     """
     if not isinstance(recipes, list):
         raise ValueError("Рецепты должны храниться в списке.")
@@ -269,15 +282,15 @@ def edit_recipe(recipes, recipe_name, new_recipe):
 def delete_recipe(recipes, recipe_name):
     """Удалить рецепт из списка и вернуть удалённый словарь.
 
-        Аргументы:
-            recipes: Список сохранённых рецептов.
-            recipe_name: Название рецепта, который нужно удалить.
+    Args:
+        recipes: Список сохранённых рецептов.
+        recipe_name: Название рецепта, который нужно удалить.
 
-        Возвращает:
-            Словарь с удалённым рецептом.
+    Returns:
+        Словарь с удалённым рецептом.
 
-        Исключения:
-            ValueError: Если рецепт с указанным названием не найден.
+    Raises:
+        ValueError: Если рецепт с указанным названием не найден.
     """
     index = find_recipe_index(recipes, recipe_name)
     if index is None:
@@ -290,14 +303,14 @@ def delete_recipe(recipes, recipe_name):
 def get_recipe_names(recipes):
     """Получить названия рецептов из списка.
 
-        Аргументы:
-            recipes: Список словарей с рецептами.
+    Args:
+        recipes: Список словарей с рецептами.
 
-        Возвращает:
-            Список названий, найденных в словарях с текстовым полем name.
+    Returns:
+        Список названий, найденных в словарях с текстовым полем name.
 
-        Исключения:
-            ValueError: Если вместо списка передано другое значение.
+    Raises:
+        ValueError: Если вместо списка передано другое значение.
     """
     if not isinstance(recipes, list):
         raise ValueError("Рецепты должны храниться в списке.")
@@ -312,16 +325,17 @@ def get_recipe_names(recipes):
 def save_recipes(recipes, file_path):
     """Сохранить список рецептов в файл JSON.
 
-        Аргументы:
-            recipes: Список рецептов для сохранения.
-            file_path: Относительный путь или путь к файлу, выбранный пользователем.
+    Args:
+        recipes: Список рецептов для сохранения.
+        file_path: Относительный путь или путь к файлу, выбранный
+        пользователем.
 
-        Возвращает:
-            Объект Path с путём к сохранённому файлу.
+    Returns:
+        Объект Path с путём к сохранённому файлу.
 
-        Исключения:
-            ValueError: Если хотя бы один рецепт содержит неверные данные.
-            OSError: Если файл не удалось создать или записать.
+    Raises:
+        ValueError: Если хотя бы один рецепт содержит неверные данные.
+        OSError: Если файл не удалось создать или записать.
     """
     if not isinstance(recipes, list):
         raise ValueError("Рецепты должны храниться в списке.")
@@ -335,8 +349,13 @@ def save_recipes(recipes, file_path):
     if str(parent) not in ("", "."):
         parent.mkdir(parents=True, exist_ok=True)
 
-    with path.open("w", encoding="utf-8") as file:
-        json.dump(cleaned_recipes, file, ensure_ascii=False, indent=4)
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    try:
+        with temporary_path.open("w", encoding="utf-8") as file:
+            json.dump(cleaned_recipes, file, ensure_ascii=False, indent=4)
+        temporary_path.replace(path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
 
     return path
 
@@ -344,17 +363,20 @@ def save_recipes(recipes, file_path):
 def load_recipes(file_path):
     """Загрузить рецепты из файла JSON и проверить их данные.
 
-        Если файл не существует, функция возвращает пустой список — так создаётся новая книга рецептов.
+        Если файл не существует, функция возвращает пустой список — так
+        создаётся новая книга рецептов.
 
-        Аргументы:
-            file_path: Относительный путь или путь к файлу, выбранный пользователем.
+    Args:
+        file_path: Относительный путь или путь к файлу, выбранный
+        пользователем.
 
-        Возвращает:
-            Список рецептов с проверенными данными.
+    Returns:
+        Список рецептов с проверенными данными.
 
-        Исключения:
-            ValueError: Если содержимое файла или данные рецептов имеют неверный формат.
-            OSError: Если файл не удалось прочитать.
+    Raises:
+        ValueError: Если содержимое файла или данные рецептов имеют
+        неверный формат.
+        OSError: Если файл не удалось прочитать.
     """
     path = Path(file_path).expanduser()
     if not path.exists():
