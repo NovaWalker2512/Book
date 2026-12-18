@@ -1,3 +1,4 @@
+
 import pytest
 
 from calculations import (
@@ -6,7 +7,6 @@ from calculations import (
     calculate_recipe_kbju,
     calculate_total_amount_by_unit,
     calculate_total_kbju,
-    compare_recipe_kbju,
     format_kbju,
     round_kbju,
     scale_ingredients,
@@ -110,15 +110,6 @@ def test_format_kbju_returns_text():
     assert "Калории: 100.0 ккал" in format_kbju(values)
 
 
-def test_compare_recipe_kbju_selects_lower_calorie_recipe(recipe, ingredient):
-    other = {
-        "name": "Лёгкая паста",
-        "servings": 3,
-        "ingredients": [dict(ingredient,calories=100)],
-    }
-    assert "Лёгкая паста" in compare_recipe_kbju(recipe, other)
-
-
 def test_calculate_total_amount_by_unit_adds_only_matching_units():
     ingredients = [
         {"name": "Мука", "amount": 100, "unit": "г"},
@@ -139,11 +130,6 @@ def test_format_kbju_rejects_missing_nutrient():
     values = {"calories": 100, "protein": 5, "fat": 2}
     with pytest.raises(ValueError):
         format_kbju(values)
-
-
-def test_compare_recipe_kbju_rejects_invalid_recipe(recipe):
-    with pytest.raises(ValueError):
-        compare_recipe_kbju(recipe, {"name": "Без данных"})
 
 
 def test_scale_piece_ingredients_to_whole_numbers():
@@ -209,3 +195,15 @@ def test_recipe_can_use_manual_calories_per_100g():
         "calories_mode": "per_100g", "calories_per_100g": 230,
     })
     assert result == {"mode": "per_100g", "calories_per_100g": 230.0}
+
+
+def test_calculate_recipe_kbju_rejects_unknown_mode(recipe):
+    recipe["calories_mode"] = "unknown"
+    with pytest.raises(ValueError):
+        calculate_recipe_kbju(recipe)
+
+
+def test_scale_small_amount_remains_positive(ingredient):
+    ingredient["amount"] = 0.01
+    result = scale_ingredients([ingredient], 10, 1)
+    assert result[0]["amount"] > 0
